@@ -8,6 +8,44 @@ button,input{background:var(--ink);color:var(--sun);border:2px solid var(--sun);
 @media(max-height:520px){#home{top:6%}#home svg{height:28vh}#home .go{font-size:26px}#home .link{margin:6px auto}#hud{top:2%}#run{padding:3px;font-size:15px}}
 .teams{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.color{border:0;padding:8px 0;font-size:15px;border-radius:12px}.color:before,b:before{content:'';display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--team);margin-right:5px}.color:before{display:block;width:36px;height:36px;margin:0 auto 7px}.color:hover{background:var(--ink)}[aria-pressed=true]{outline:3px solid var(--sun);outline-offset:1px}.choice{border:2px solid var(--blue);margin:10px 8px}.choice[aria-pressed=true]{border-color:var(--ink);background:var(--blue)}.panel h3{font-size:22px;margin:12px 0}.panel p{font-size:14px}.panel{padding:16px}#names{font-size:14px}#join:disabled{background:var(--ink);border:2px solid var(--blue)}.row{display:grid;grid-template-columns:12% 23% 32% 33%;align-items:center;border-bottom:1px solid var(--blue);padding:6px 0;font-size:clamp(13px,3.8vw,16px)}.row strong{color:var(--red)}#hud{width:100%;top:9%}#run{font-size:16px;padding:5px;margin:3px}#count{font-size:min(6vh,48px)}@media(max-height:600px){#hud{top:1%;width:auto}#run{font-size:13px}}
 .icons{display:grid;grid-template-columns:1fr 1fr;gap:10px}.icons .choice{margin:0;padding:2px}.icons canvas{display:block;width:min(12vh,28vw,108px);margin:auto}.icons button[aria-pressed=true]{background:var(--ink);border-color:var(--red)}#hud.long{width:auto;padding:0 10px;border-radius:18px}body:has(#hud.long) #sky{visibility:hidden}
-</style>
-<canvas id=sky></canvas><canvas id=field></canvas><header><span><i></i> NYE 27</span><button id=fs>⛶ 全螢幕</button></header><main id=app></main>
-<script src=qrcode.js></script><script src=peerjs.min.js></script><script src=art.js></script><script src=game.js></script></html>
+#music{margin-left:auto;margin-right:8px}header button{padding:6px 10px}
+#home .link{display:inline-block;margin:12px 0;padding:6px 10px}#home .go{display:block;margin:auto}
+.intro{width:min(94vw,710px);background:var(--ink);padding:22px 12px;border:4px solid var(--blue);box-shadow:8px 8px var(--red)}
+.intro h2{font:1000 italic clamp(36px,8vw,84px)/.95 Arial;letter-spacing:-.075em;margin:18px 0 5px;text-shadow:-3px 5px var(--blue)}
+.intro h2 em{color:var(--red)}.intro canvas{width:min(96%,56vh);display:block;margin:auto}
+.intro p{font-size:clamp(13px,2vw,17px)}.intro .go{font:1000 29px Arial;letter-spacing:2px}
+.intro small{padding:6px 14px;background:var(--blue)}
+body:has(#pad) header,body:has(#supply) header,body:has(#pad) canvas,body:has(#supply) #sky{display:none}
+#pad,#supply{position:fixed;inset:0;background:var(--ink);z-index:4;touch-action:none;user-select:none}
+#supply{display:flex;flex-direction:column;padding:12px 2vw 8px}
+#scores{display:grid;grid-template-columns:repeat(var(--count),1fr);gap:8px}
+.stat{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--team);border-top:6px solid var(--team);padding:6px 0;font-size:clamp(13px,1.55vw,22px);line-height:1.2}
+.stat canvas{width:min(6vw,8vh)}.stat strong{display:block;font:900 clamp(16px,2.4vw,36px) Arial;color:var(--sun)}
+#bar{display:flex;align-items:center;justify-content:space-between;border-block:2px solid var(--blue);padding:5px 1vw;font-size:14px}
+#clock{font:900 28px Arial}#arena{flex:1;min-height:0;width:100%;touch-action:none}
+#controls{display:flex;justify-content:center;gap:12px}
+#controls button{width:min(44vw,220px);font-size:24px;background:var(--sun);color:var(--ink);touch-action:none;user-select:none;-webkit-touch-callout:none}
+#pad #controls{height:100%;padding:4vmin;gap:4vmin}
+#pad button{flex:1;padding:0;border:0;border-radius:6vmin;font-size:10vmin}
+#pad #rt{background:var(--red)}#controls button:active,#pad #rt:active{background:var(--blue);color:var(--sun)}
+@media(max-width:950px){.stat canvas{display:none}.stat{font-size:12px}#scores{grid-template-columns:repeat(min(4,var(--count)),1fr)}#bar small{display:none}#bar{font-size:12px}}
+#clock.rush{color:var(--red)}#clock.rush:before{content:"⚡ ";font-size:20px}#pad #controls{align-items:center;gap:5vmin}
+#pad #controls button{flex:none;display:grid;place-items:center;width:min(42vw,78vh);height:min(42vw,78vh);border-radius:50%;box-shadow:0 7px var(--blue)}
+#pad button:before{content:"";width:48%;height:48%;background:var(--ink);clip-path:polygon(0 50%,86% 0,86% 100%)}
+#pad #rt:before{transform:rotate(180deg)}
+#pad button:active:before{background:var(--sun)}
+.final{background:var(--ink);border:3px solid var(--blue);box-shadow:7px 7px var(--red);padding:clamp(12px,2vw,26px);width:min(700px,94vw);--step:clamp(55px,9vh,79px)}
+.final h2{font:1000 italic clamp(30px,6vw,66px)/1 Arial;letter-spacing:-.055em;text-shadow:-3px 4px var(--blue);margin:10px 0}
+#phase{margin:12px 0;font-weight:900}
+#ladder{position:relative;height:calc(4 * var(--step))}
+.rankline{position:absolute;width:100%;height:var(--step);display:grid;align-items:center;grid-template-columns:12% 17% 1fr 21%;color:var(--col);font-size:clamp(15px,3vw,24px);transition:transform .34s ease;top:0;background:var(--ink);border-bottom:1px solid var(--blue)}
+.rankline strong{font:900 clamp(17px,3.8vw,32px) Arial;text-align:right}
+.rankline i{height:18px;background:currentColor;transform-origin:left;transform:scaleX(0)}
+.rankline b{color:var(--sun)}
+.rankline b:before{display:none}
+.final p{font-size:14px;margin:9px 0}
+.final button{font-size:15px;padding:7px 13px;margin:4px}
+.final button.go{min-width:130px}
+.final .link{margin:12px auto 0}</style>
+<canvas id=sky></canvas><canvas id=field></canvas><header><span><i></i> NYE 27</span><button id=music>♪ 音樂</button><button id=fs>⛶ 全螢幕</button></header><main id=app></main>
+<script src=qrcode.js></script><script src=peerjs.min.js></script><script src=art.js></script><script src=game.js></script><script src=supply.js></script></html>

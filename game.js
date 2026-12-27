@@ -3,7 +3,7 @@ let mode='home',players=[],peer,client,demo=false,startAt,round=0,avatar=0,last=
 fs.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
 function panel(html){app.innerHTML='<section class=panel>'+html+'<div id=message></div><button class=link onclick="backHome()">返回首頁</button></section>'}
 function msg(s){if($('message'))$('message').textContent=s}
-function home(){app.innerHTML='<div id=home><small>MINI-GAME CONTEST</small><h1 aria-label="NYE 27"><svg viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true"><defs><path id="nye" d="M8 243L20 13 92 7 128 132 127 3 193 8 177 246 103 241 71 114 73 238Z M200 10L279 4 305 100 340 6 412 12 339 166 341 243 254 245 260 157Z M417 4L580 13 574 77 493 68 492 100 558 98 556 150 490 151 491 180 578 174 582 241 410 245Z"/><path id="num" d="M610 95Q611 -5 715 5C828 10 825 124 711 178L799 174 796 244 604 240 610 184C639 155 739 98 718 71Q696 50 686 104Z M811 12L986 4 983 71Q926 153 924 246L828 241Q843 151 907 75L810 86Z"/></defs><g fill="var(--blue)" transform="translate(-7 13)"><use href="#nye"/><use href="#num"/></g><use href="#nye" fill="var(--sun)"/><use href="#num" fill="var(--red)"/><path fill="var(--blue)" d="M39 27L50 60 74 43 57 71 81 83 52 81 44 111 39 81 22 89 35 68 23 52 41 58Z"/><path fill="var(--sun)" d="M945 11L950 34 974 32 952 45 956 64 941 49 921 60 933 40 918 24 940 30Z"/></svg></h1><button class=go onclick="host()">enter</button><button class=link onclick="select(true)">單機試跑　→</button></div>'}
+function home(){app.innerHTML='<div id=home><small>MINI-GAME CONTEST</small><h1 aria-label="NYE 27"><svg viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true"><defs><path id="nye" d="M8 243L20 13 92 7 128 132 127 3 193 8 177 246 103 241 71 114 73 238Z M200 10L279 4 305 100 340 6 412 12 339 166 341 243 254 245 260 157Z M417 4L580 13 574 77 493 68 492 100 558 98 556 150 490 151 491 180 578 174 582 241 410 245Z"/><path id="num" d="M610 95Q611 -5 715 5C828 10 825 124 711 178L799 174 796 244 604 240 610 184C639 155 739 98 718 71Q696 50 686 104Z M811 12L986 4 983 71Q926 153 924 246L828 241Q843 151 907 75L810 86Z"/></defs><g fill="var(--blue)" transform="translate(-7 13)"><use href="#nye"/><use href="#num"/></g><use href="#nye" fill="var(--sun)"/><use href="#num" fill="var(--red)"/><path fill="var(--blue)" d="M39 27L50 60 74 43 57 71 81 83 52 81 44 111 39 81 22 89 35 68 23 52 41 58Z"/><path fill="var(--sun)" d="M945 11L950 34 974 32 952 45 956 64 941 49 921 60 933 40 918 24 940 30Z"/></svg></h1><button class=go onclick="host()">enter</button><button class=link onclick="select(true)">單機試跑 →</button><button class=link onclick="quick=true;select(true)">補給試玩 →</button></div>'}
 function network(hosting){
  peer=new Peer(hosting?'nye27-'+id:undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}})
  peer.on('error',()=>msg('連線失敗，請確認網路及房間是否開啟，再重新整理。'))
@@ -24,6 +24,8 @@ function host(){
  if(mode!=='lobby'||players.length>=8)return c.send({error:'已開賽或滿 8 人，請下一輪再加入。'})
  p={team:d.team,k:[0,1,2,3].includes(d.k)?d.k:0,c};players.push(p);lobby()
  }else if(p&&d?.step===round)step(p)
+ else if(p&&mode==="intro"&&d?.ready===unitNo){p.ready=true;readyCount()}
+ else if(p&&mode==='supply'&&d?.move===round&&Number.isFinite(d.x))p.target=clamp(d.x)
  })
  c.on('close',()=>{if(p){p.off=true;if(mode==='lobby')lobby()}})
  })
@@ -32,14 +34,14 @@ function backHome(){location.hash='';location.reload()}
 const teams=['紅隊','白隊','黃隊','藍隊'],colors=[red,'#fff',sun,blue]
 const events=[
  {title:'暖身賽',sec:10},
- {title:'100M 競速賽',sec:20,length:100,goal:80},
- {title:'5000M 長跑',sec:180,length:5000,goal:450}
+ {title:'100 m 競速賽',sec:20,length:100,goal:80},
+ {title:'5,000 m 長跑',sec:180,length:5000,goal:450}
 ]
 let eventIndex=0,race=events[0],team=-1,results=[],tick=-1
 const badge=i=>'<b style="--team:'+colors[i]+'">'+teams[i]+'</b>'
 function select(local=false){
  demo=local;mode='select'
- panel('<small>PLAYER SELECT</small><h3>選擇隊伍</h3><div class=teams>'+teams.map((v,i)=>'<button class=color aria-pressed=false style="--team:'+colors[i]+'">'+v+'</button>').join('')+'</div><h3>選擇角色</h3><div class=icons>'+[0,1,2,3].map(i=>'<button class=choice aria-label="角色 '+(i+1)+'" aria-pressed="'+(!i)+'"><canvas width=160 height=160></canvas></button>').join('')+'</div><button class=go id=join disabled>'+(demo?'開始暖身':'加入比賽')+'</button><p>'+(demo?'單機試跑 · 其他三隊由電腦操作':'加入後請允許動作感測，或使用點按。<br>使用 PeerJS 與 Google STUN 配對。')+'</p>')
+ panel('<small>PLAYER SELECT</small><h3>選擇隊伍</h3><div class=teams>'+teams.map((v,i)=>'<button class=color aria-pressed=false style="--team:'+colors[i]+'">'+v+'</button>').join('')+'</div><h3>選擇角色</h3><div class=icons>'+[0,1,2,3].map(i=>'<button class=choice aria-label="角色 '+(i+1)+'" aria-pressed="'+(!i)+'"><canvas width=160 height=160></canvas></button>').join('')+'</div><button class=go id=join disabled>'+(demo?'進入單元':'加入比賽')+'</button><p>'+(demo?'單機試跑 · 其他三隊由電腦操作':'加入後請允許動作感測，或使用點按。<br>使用 PeerJS 與 Google STUN 配對。')+'</p>')
  const choose=(selector,callback)=>{
  const buttons=document.querySelectorAll(selector)
  buttons.forEach((b,i)=>b.onclick=()=>{buttons.forEach(a=>a.setAttribute('aria-pressed',a===b));callback(i)})
@@ -48,7 +50,7 @@ function select(local=false){
  choose('.choice',i=>avatar=i)
  document.querySelectorAll('.choice canvas').forEach((v,i)=>sprite(v.getContext('2d'),80,144,8,i,1))
  $('join').onclick=async()=>{
- if(demo){players=[{team,k:avatar},...teams.flatMap((_,i)=>i===team?[]:[{team:i,k:(avatar+1+i-(i>team?1:0))%4,bot:true}])];begin();return}
+ if(demo){players=[{team,k:avatar},...teams.flatMap((_,i)=>i===team?[]:[{team:i,k:(avatar+1+i-(i>team?1:0))%4,bot:true}])];intro(quick?2:1);return}
  document.querySelectorAll('.choice,.color,#join').forEach(b=>b.disabled=true)
  try{await window.DeviceMotionEvent?.requestPermission?.()}catch{}
  msg('連線中…');network(false)
@@ -58,15 +60,18 @@ function select(local=false){
  client.on('close',()=>{stage='';msg('房間已斷線，請重新掃碼')})
  client.on('data',d=>{
  if(d.error){msg(d.error);peer.destroy();return}
+ if(d.unit){phoneUnit(d);return}
+ mode='controller'
  if(!$('tap')){
  panel(badge(team)+'<p id=meters></p><h3 id=status></h3><button disabled id=tap>點按衝刺</button><p>握牢手機，輕輕來回搖晃<br>也可以連點按鈕</p>')
  $('tap').onclick=pulse
- window.addEventListener('devicemotion',e=>{
+ if(!motionBound)window.addEventListener('devicemotion',e=>{
  let a=e.accelerationIncludingGravity
  if(!a)return
  if(prev&&Math.hypot(a.x-prev.x,a.y-prev.y,a.z-prev.z)>6)pulse()
  prev=a
  })
+ motionBound=true
  }
  round=d.round;stage=d.state;$('status').textContent=stage;$('meters').textContent=d.info;$('tap').disabled=!running()
  })
@@ -77,7 +82,7 @@ function running(){return stage==='搖晃衝刺！'}
 function pulse(){if(client?.open&&running()&&now()-last>130){last=now();client.send({step:round})}}
 function showRoom(){
  let q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#'+id);q.make()
- panel('<h3>掃碼加入比賽</h3>'+q.createSvgTag(6,24).replace('white',sun).replace('black',ink)+'<div id=names></div><button class=go id=begin onclick="begin()">開始暖身 · 10 秒</button>');lobby()
+ panel('<h3>掃碼加入比賽</h3>'+q.createSvgTag(6,24).replace('white',sun).replace('black',ink)+'<div id=names></div><button class=go id=begin onclick="intro(1)">進入第一單元</button>');lobby()
 }
 function lobby(){
  players=players.filter(p=>!p.off)
@@ -119,16 +124,20 @@ function scores(){
 function finish(){
  mode='result'
  let rows=eventIndex?scores():[]
+ if(eventIndex)raceRanks[eventIndex-1]=rows.map(({i,rank})=>({i,rank}))
  if(eventIndex)results.push('<h3>'+race.title+'</h3>'+rows.map(r=>'<div class=row><strong>#'+r.rank+'</strong>'+badge(r.i)+'<span>'+r.m+' m</span><span>'+(r.time/1000).toFixed(2)+' 秒</span></div>').join(''))
  players.forEach(p=>send(p,eventIndex?teams[p.team]+' 第 '+rows.find(r=>r.i===p.team).rank+' 名':'暖身完成，不計排名'))
  const next=events[eventIndex+1]
- panel('<small>NYE 27</small>'+(eventIndex?results.join('')+'<p>依人均距離排名，同距離比平均用時</p>':'<h3>暖身完成！</h3><p>本場不計排名，休息一下再出發。</p>')+'<button class=go id=again>'+(next?'開始 '+next.title:demo?'重新試跑':'回到房間')+'</button>')
+ panel('<small>NYE 27</small>'+(eventIndex?results.join('')+'<p>依人均距離排名，同距離比平均用時</p>':'<h3>暖身完成！</h3><p>本場不計排名，休息一下再出發。</p>')+'<button class=go id=again>'+(next?'開始 '+next.title:'第二單元 →')+'</button>')
  $('again').onclick=()=>{
  if(next){eventIndex++;begin();return}
- eventIndex=0;race=events[0];results=[]
+ intro(2)
+ }
+}
+function resetGame(){
+ eventIndex=0;race=events[0];results=[];raceRanks=[]
  players.forEach(p=>p.steps=0)
  if(demo){team=-1;avatar=0;select(true)}else{mode='lobby';showRoom()}
- }
 }
 function draw(t){
  g.clearRect(0,0,W,H)
@@ -136,6 +145,7 @@ function draw(t){
  let s=Math.min(W/80,H/90)
  ;[0,1].forEach(k=>sprite(g,W*(.215+.57*k),H*(.85+.05*k),s,k,Math.floor(t/190+k)%2))
  }
+ if(mode==='supply')updateSupply()
  if(mode==='race'){
  const dt=now()-startAt,sec=Math.ceil(-dt/1000),left=Math.max(0,Math.ceil(race.sec-dt/1000))
  const ended=dt>=race.sec*1000||players.every(p=>p.finish||p.off)

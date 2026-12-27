@@ -15,7 +15,7 @@ button,input{background:var(--ink);color:var(--sun);border:2px solid var(--sun);
 .intro h2 em{color:var(--red)}.intro canvas{width:min(96%,56vh);display:block;margin:auto}
 .intro p{font-size:clamp(13px,2vw,17px)}.intro .go{font:1000 29px Arial;letter-spacing:2px}
 .intro small{padding:6px 14px;background:var(--blue)}
-body:has(#pad) header,body:has(#supply) header,body:has(#pad) canvas,body:has(#supply) #sky{display:none}
+body:has(#pad) header,body:has(#pad) canvas,body:has(#supply) #sky{display:none}
 #pad,#supply{position:fixed;inset:0;background:var(--ink);z-index:4;touch-action:none;user-select:none}
 #supply{display:flex;flex-direction:column;padding:12px 2vw 8px}
 #scores{display:grid;grid-template-columns:repeat(var(--count),1fr);gap:8px}
@@ -46,6 +46,16 @@ body:has(#pad) header,body:has(#supply) header,body:has(#pad) canvas,body:has(#s
 .final p{font-size:14px;margin:9px 0}
 .final button{font-size:15px;padding:7px 13px;margin:4px}
 .final button.go{min-width:130px}
-.final .link{margin:12px auto 0}</style>
-<canvas id=sky></canvas><canvas id=field></canvas><header><span><i></i> NYE 27</span><button id=music>♪ 音樂</button><button id=fs>⛶ 全螢幕</button></header><main id=app></main>
+.final .link{margin:12px auto 0}body:has(#supply) header{z-index:5;padding:10px 2vw;position:fixed}
+#supply{padding-top:55px}
+#bar .double{display:block;background:var(--red);color:var(--ink);padding:3px 9px;border-radius:15px}
+#bar span{white-space:pre}
+@media(max-width:700px){#bar{flex-wrap:wrap;gap:4px}#bar span{width:100%;text-align:center}#bar small{display:block;font-size:11px}body:has(#supply) header{font-size:16px}body:has(#supply) header button{font-size:12px}}
+header,body:has(#supply) header{position:fixed;padding:7px 2vw}
+header button:is(#music,#fs){width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:50%;box-shadow:none}
+header svg{width:24px;height:24px;pointer-events:none}
+header button[aria-pressed=true] .off,header button[aria-pressed=false] .on{display:none}
+#supply{padding-top:60px}
+</style>
+<canvas id=sky></canvas><canvas id=field></canvas><header><span><i></i> NYE 27</span><button id="music" aria-label="音樂" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path class="off" d="M3 9h4l5-4v14l-5-4H3Z M16 10l5 5m0-5-5 5"/><path class="on" d="M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6M19 6q5 6 0 12"/></svg></button><button id="fs" aria-label="全螢幕" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path class="off" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path class="on" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg></button></header><main id=app></main>
 <script src=qrcode.js></script><script src=peerjs.min.js></script><script src=art.js></script><script src=game.js></script><script src=supply.js></script></html>

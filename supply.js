@@ -2,10 +2,13 @@ let quick=false,motionBound=false
 const music=new Audio('boost.mp3')
 music.loop=true;music.volume=.32
 const toggle=$('music')
-function playMusic(){music.play().then(()=>toggle.textContent='♪ 關閉').catch(()=>toggle.textContent='♪ 開啟')}
-toggle.onclick=()=>{if(music.paused)playMusic();else{music.pause();toggle.textContent='♪ 開啟'}}
-if(mode==='home')document.addEventListener('click',e=>{if(e.target!==toggle)playMusic()},{once:true})
-const goodies=['水','毛巾','飯糰'],points=[10,20,30]
+function syncMusic(){toggle.setAttribute('aria-pressed',String(!music.paused))}
+music.onplay=music.onpause=syncMusic
+function playMusic(){music.play().catch(syncMusic)}
+toggle.onclick=()=>music.paused?playMusic():music.pause()
+document.addEventListener('fullscreenchange',()=>$('fs').setAttribute('aria-pressed',String(!!document.fullscreenElement)))
+if(mode==='home')document.addEventListener('click',e=>{if(!toggle.contains(e.target))playMusic()},{once:true})
+const goodies=['水','毛巾','飯糰','石頭'],points=[10,20,30,-20]
 const clamp=x=>Math.min(.94,Math.max(.06,x))
 function packet(p,data){if(p.c?.open)p.c.send({...data,round})}
 function item(c,k,x,y,z,angle=0){
@@ -22,23 +25,27 @@ function item(c,k,x,y,z,angle=0){
  shape('M-12 -26Q-4 -26 -5 -17V25H17V-18Q17 -26 23 -24Z',red)
  shape('M-4 8L16 8M-5 15L16 15',null,sun,4)
  shape('M-19 25v6M-10 25v6M0 25v6M9 25v6',null,sun)
- }else{
+ }else if(k===2){
  shape('M-28 10L-9 -21Q0 -33 10 -20L28 10Q34 24 19 25H-20Q-35 23 -28 10Z','#fff')
  shape('M-10 4H10V25H-10Z',ink)
  shape('M-13 -2l2 -4M10 -7l2 3M-1 -16l3 2',null,red,3)
+ }else{
+ shape('M-32 5L-21 -19 1 -28 23 -17 32 8 20 24 -19 24Z',ink,'#fff',3)
+ shape('M-29 4L-19 -17 1 -25 17 -17 -6 -13Z',blue,null)
+ shape('M-10 -7L11 13M10 -7L-10 13',null,red,7)
  }
  c.restore()
 }
 function poster(n,phone=false){
  const run=n===1
  mode='intro'
- app.innerHTML='<section class=intro><small>UNIT 0'+n+'　/　NYE 27</small><h2>'+(run?'TRACK <em>EVENTS</em>':'REST <em>&amp;</em> REFUEL')+'</h2><canvas id=strip width=660 height=205></canvas><p>'+(run?'先暖身 10 秒，再挑戰 100 m 和 5,000 m。<br>輕搖手機或連點衝刺，暖身不計排名。':'按左右鍵搶補給，限時 2 分鐘。<br>離補給最近的接物籃得分，依全隊總分排名。')+'</p><button class=go id=ready>READY</button><div id=message></div><button class=link onclick="backHome()">返回首頁</button></section>'
+ app.innerHTML='<section class=intro><small>UNIT 0'+n+'　/　NYE 27</small><h2>'+(run?'TRACK <em>EVENTS</em>':'REST <em>&amp;</em> REFUEL')+'</h2><canvas id=strip width=660 height=205></canvas><p>'+(run?'先暖身 10 秒，再挑戰 100 m 和 5,000 m。<br>輕搖手機或連點衝刺，暖身不計排名。':'左右移動搶補給，限時 90 秒。<br>最後 20 秒補給雙倍！石頭固定扣 20 分，最低 0 分。')+'</p><button class=go id=ready>READY</button><div id=message></div><button class=link onclick="backHome()">返回首頁</button></section>'
  const c=$('strip').getContext('2d')
- for(let j=0;j<3;j++){
- let x=120+210*j
+ for(let j=0;j<(run?3:4);j++){
+ let x=run?120+210*j:85+163*j
  if(run)sprite(c,x,146,7,[0,1,3][j],j%2)
  else item(c,j,x,97,1.44,(j-1)*.19)
- c.font='900 26px system-ui';c.textAlign='center';c.fillStyle=sun;c.fillText(run?['WARM-UP','100 m','5,000 m'][j]:goodies[j]+' +'+points[j],x,188)
+ c.font='900 26px system-ui';c.textAlign='center';c.fillStyle=sun;c.fillText(run?['WARM-UP','100 m','5,000 m'][j]:goodies[j]+(j===3?' −':' +')+Math.abs(points[j]),x,188)
  }
  for(let x of [22,222,431,625]){c.save();c.translate(x,x%3?57:117);path(c,'M-18 0L-5 -5 1 -24 6 -6 21 0 6 5 0 23 -5 4Z',x%2?red:blue);c.restore()}
  if(phone){
@@ -55,24 +62,36 @@ function intro(n){
  readyCount()
 }
 let drops=[],nextDrop=0,lastFrame=0,dir=0,aim=.5,labels=[]
-// Accelerate both new and airborne supplies without jumping at 0:20.
-const fallTime=t=>t+.5*Math.max(0,t-100)
-const realTime=t=>t-Math.max(0,t-100)/3
+const duration=90,rushAt=70
+// Shared travel clock keeps airborne items continuous across pace changes.
+const pace=[ [0,2.6,.88], [20,2.15,.70], [50,1.8,.56], [70,1.42,.41] ]
+function fallTime(t){
+ let value=0
+ for(let i=0;i<pace.length;i++){
+  const [start,span]=pace[i]
+  value+=Math.max(0,Math.min(t,pace[i+1]?.[0]??duration)-start)/span
+ }
+ return value
+}
 function startSupply(){
  mode='supply';round++;startAt=now()+3000;lastFrame=0;nextDrop=0;drops=[];captures=[]
- let prev=.5
- for(let at=2.6,i=0;at<fallTime(119.99);i++,at+=(1.15-.44*realTime(at)/120)*(at>=102?.75:1)/Math.min(2.8,1+.26*(players.length-1))){
+ let prev=.5,untilRock=5
+ const density=Math.min(1.25,.6+.1*players.length)
+ for(let at=2.6,i=0;at<duration;i++){
   const x=.08+.84*((prev+.22+Math.random()*.56)%1)
   prev=(x-.08)/.84
-  drops.push({at:realTime(at),k:[0,1,0,2,1,0,2][i%7],x,span:2.6-.92*realTime(at)/120,tie:Math.random()})
+  let k=[0,1,0,2,1,0,2][i%7]
+  if(at>10&&--untilRock<=0){k=3;untilRock=6+Math.floor(Math.random()*4)}
+  drops.push({at,k,x,span:1,tie:Math.random(),travel:fallTime(at)})
+  at+=pace.filter(row=>at>=row[0]).pop()[2]/density
  }
  players.forEach((p,i)=>{
   const x=(i+.5)/players.length
   Object.assign(p,{x,target:x,score:0,flash:-5,slot:i+1,focus:null})
   packet(p,{unit:'start',x})
  })
- app.innerHTML='<div id=supply><div id=scores></div><div id=bar><small>REST &amp; REFUEL</small><button id=mute>♪</button><strong id=clock>READY</strong><span>水 +10　毛巾 +20　飯糰 +30</span></div><canvas id=arena></canvas></div>'
- $("mute").onclick=()=>toggle.click()
+ app.innerHTML='<div id=supply><div id=scores></div><div id=bar><small id=boostLabel>REST &amp; REFUEL</small><strong id=clock>READY</strong><span id=legend></span></div><canvas id=arena></canvas></div>'
+
  $('scores').style.setProperty('--count',players.length)
  labels=players.map(p=>{
   const card=document.createElement('div')
@@ -125,16 +144,22 @@ function phoneUnit(d){
  if(d.unit==='end'){mode='result';showFinal(d.data,Number(d.score))}
 }
 function updateSupply(){
- const time=now(),dt=Math.min(120,(time-startAt)/1000),delta=Math.min(.12,(time-lastFrame)/1000)
+ const time=now(),dt=Math.min(duration,(time-startAt)/1000),delta=Math.min(.12,(time-lastFrame)/1000)
  lastFrame=time
- const sec=Math.ceil(120-dt)
+ const sec=Math.ceil(duration-dt)
  $('clock').textContent=dt<0?'READY':Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
- $('clock').classList.toggle('rush',dt>=100)
+ const rush=dt>=rushAt
+ if(!$('legend').textContent||rush!==$('clock').classList.contains('rush')){
+  $('clock').classList.toggle('rush',rush)
+  $('boostLabel').classList.toggle('double',rush)
+  $('boostLabel').textContent=rush?'DOUBLE POINTS ×2':'REST & REFUEL'
+  $('legend').textContent=(rush?'水 +20　毛巾 +40　飯糰 +60':'水 +10　毛巾 +20　飯糰 +30')+'　石頭 −20'
+ }
  const active=players.filter(p=>!p.off)
  for(const p of active){
   if(p.bot){
    if(!p.focus||p.focus.at<dt){
-    p.focus=drops.slice(nextDrop,nextDrop+5).find(a=>a.at>dt&&a.at-dt<1.5&&Math.abs(a.x-p.x)<.32&&Math.abs(a.x-p.x)<(a.at-dt)*.39&&!active.some(q=>q.bot&&q.focus===a))
+    p.focus=drops.slice(nextDrop,nextDrop+5).find(a=>a.k!==3&&a.at>dt&&a.at-dt<1.5&&Math.abs(a.x-p.x)<.32&&Math.abs(a.x-p.x)<(a.at-dt)*.39&&!active.some(q=>q.bot&&q.focus===a))
     p.target=p.focus?p.focus.x+(Math.random()-.5)*.145:p.slot/(players.length+1)
    }
   }
@@ -146,9 +171,9 @@ function updateSupply(){
   if(near>.061)continue
   const tied=active.filter(p=>Math.abs(p.x-a.x)<=near+.000001)
   const winner=tied[Math.floor(a.tie*tied.length)]
-  winner.bonus=points[a.k];winner.score+=winner.bonus;winner.flash=a.at;captures.push([winner.team,winner.bonus])
+  winner.bonus=Math.max(-winner.score,points[a.k]*(a.at>=rushAt&&a.k!==3?2:1));winner.penalty=a.k===3;winner.score+=winner.bonus;winner.flash=a.at;captures.push([winner.team,winner.bonus])
  }
- if(dt>=120){release();finishSupply();return}
+ if(dt>=duration){release();finishSupply();return}
  paintArena(dt)
 }
 function paintArena(dt){
@@ -164,8 +189,8 @@ function paintArena(dt){
  }
  for(let j=0;j<3;j++)path(c,'M-5 '+(h-(33-11*j)*s)+' q'+w*.25+' '+(-20*s)+' '+w*.5+' 0 t'+(w*.55)+' 0',null,[blue,red,sun][j],s*9)
  for(let j=nextDrop;j<drops.length;j++){
-  const a=drops[j];if(fallTime(a.at)-fallTime(dt)>a.span)break
-  item(c,a.k,a.x*w,(base+30*s)*(1-(fallTime(a.at)-fallTime(dt))/a.span)-30*s,.792*s,Math.sin(dt*4+a.at)*.27)
+  const a=drops[j];if(a.travel-fallTime(dt)>a.span)break
+  item(c,a.k,a.x*w,(base+30*s)*(1-(a.travel-fallTime(dt))/a.span)-30*s,.792*s,Math.sin(dt*4+a.at)*.27)
  }
  // Spread labels when players cross while keeping each basket at its true position.
  const slots=[]
@@ -187,7 +212,7 @@ function paintArena(dt){
   if(level||s<.85){c.fillStyle=col;c.fillRect(cx-Math.max(16,19*s),y-Math.max(12,14*s),Math.max(32,38*s),Math.max(16,20*s))}
   c.fillStyle=ink;c.fillText('P'+p.slot,cx,y)
   const age=dt-p.flash
-  if(age>=0&&age<.6){c.fillStyle=sun;c.font='900 '+Math.max(16,s*23)+'px Arial';c.fillText('+'+p.bonus,cx,y-(26+age*65)*s)}
+  if(age>=0&&age<.6){c.fillStyle=p.penalty?red:sun;c.font='900 '+Math.max(16,s*23)+'px Arial';c.fillText((p.bonus>0?'+':'')+p.bonus,cx,y-(26+age*65)*s)}
  })
  if(dt<0){c.fillStyle=sun;c.font='900 '+Math.min(w*.33,h*.34)+'px Arial';c.textAlign='center';c.fillText(Math.ceil(-dt),w/2,h*.49)}
 }
@@ -222,7 +247,7 @@ function showFinal(data,personal){
    const row=bars[i]
    row.style.transform='translateY('+j*100+'%)'
    row.children[0].textContent=played[i]?'#'+(1+values.filter((v,k)=>played[k]&&v>values[i]).length):'—'
-   row.children[2].style.transform='scaleX('+values[i]/scale+')'
+   row.children[2].style.transform='scaleX('+Math.min(1,values[i]/scale)+')'
    row.children[3].textContent=played[i]?values[i]:'未參賽'
   })
  }

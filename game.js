@@ -92,7 +92,7 @@ function lobby(){
 }
 function distance(p){return race.length?+(race.length*p.steps/race.goal).toFixed(2):p.steps}
 function send(p,state){
- if(p.c?.open)p.c.send({state,round,info:race.title+' · '+(race.length?distance(p)+' m':p.steps+' 次')+(mode==='race'?' · '+Math.max(0,Math.ceil(race.sec-(now()-startAt)/1000))+' 秒':'')})
+ if(p.c?.open)p.c.send({state,round,info:race.title+(race.length?' · '+distance(p)+' m':'')+(mode==='race'?' · '+Math.max(0,Math.ceil(race.sec-(now()-startAt)/1000))+' 秒':'')})
 }
 function begin(){
  round++;race=events[eventIndex];mode='race';tick=-1;startAt=now()+3000
@@ -196,7 +196,7 @@ function draw(t){
  }
  g.font='bold '+Math.min(22,h*.29,W*.031)+'px system-ui'
  g.fillStyle=color;g.fillText(teams[p.team]+' '+(p.bot?'CPU':i+1),W*.015,y+h*.47,W*.13)
- g.fillStyle=sun;g.fillText(p.off?'已斷線':distance(p)+(race.length?' m':' 次'),W*.015,y+h*.47+Math.min(29,h*.32),W*.13)
+ g.fillStyle=sun;g.fillText(p.off?'已斷線':race.length?distance(p)+' m':'',W*.015,y+h*.47+Math.min(29,h*.32),W*.13)
  g.beginPath();g.rect(W*.155,y,W,h);g.clip()
  if(v>.06){
  g.lineCap='round'

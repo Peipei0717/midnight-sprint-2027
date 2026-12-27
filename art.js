@@ -117,3 +117,47 @@ function forestRun(t,top){
  }
  g.restore()
 }
+
+// Each lane uses its own crossing time and a repeatable spray pattern.
+function popper(x,y,size,age,lane,teamColor){
+ if(age<0||age>=1)return
+ g.save()
+ g.translate(x,y)
+ g.scale(size,size)
+ g.lineCap='round'
+ const palette=[teamColor,sun,red,blue,'#fff']
+ let seed=741+lane*91
+ const random=()=> (seed=seed*16807%2147483647)/2147483647
+ const flight=t=>1-Math.exp(-4*t)
+ for(let i=0;i<47;i++){
+  const side=i%2?1:-1
+  const speed=(.22+random()*1.45)*side
+  const lift=1.1+random()*.98
+  const a=age-random()*.065
+  const spin=random()*6.28
+  const color=palette[i%5]
+  if(a<0)continue
+  g.globalAlpha=Math.min(1,(1-age)*4)
+  g.fillStyle=g.strokeStyle=color
+  if(i<8){
+   g.beginPath()
+   for(let j=0;j<=22;j++){
+    let t=Math.max(0,a-j*.009)
+    const curl=Math.sin(t*66+spin)*.046*Math.min(1,t*18)
+    g.lineTo(side*.25+speed*flight(t)+curl,-lift*flight(t)+2.2*t*t+Math.cos(t*66+spin)*.022)
+   }
+   g.lineWidth=.028;g.stroke()
+  }else{
+   g.save()
+   g.translate(side*.25+speed*flight(a)+.06*Math.sin(a*15+spin),-lift*flight(a)+2.32*a*a)
+   g.rotate(spin+10*a)
+   if(i%6===0){
+    g.beginPath()
+    for(let j=0;j<8;j++){let r=j%2?.023:.084;g.lineTo(r*Math.cos(j*Math.PI/4),r*Math.sin(j*Math.PI/4))}
+    g.fill()
+   }else g.fillRect(-.05,-.022,.1,.018+.036*Math.abs(Math.sin(a*14+spin)))
+   g.restore()
+  }
+ }
+ g.restore()
+}

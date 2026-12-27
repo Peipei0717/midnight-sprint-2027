@@ -91,7 +91,7 @@ function send(p,state){
 }
 function begin(){
  round++;race=events[eventIndex];mode='race';tick=-1;startAt=now()+3000
- players.forEach(p=>Object.assign(p,{steps:0,last:0,finish:0}))
+ players.forEach(p=>Object.assign(p,{steps:0,last:0,finish:0,velocity:0,scroll:0,frame:0,interval:0}))
  app.innerHTML='<div id=hud><small>'+race.title+'</small><div id=count></div>'+(demo?'<button class=go id=run>連按空白鍵或點此跑步</button>':'')+'</div>'
  if(eventIndex===2)$('hud').classList.add('long')
  if(demo)$('run').onclick=()=>step(players[0])
@@ -100,7 +100,7 @@ onkeydown=e=>{if(demo&&mode==='race'&&e.code==='Space'){e.preventDefault();if(!e
 function step(p){
  const t=now()
  if(mode!=='race'||t<startAt||t>=startAt+race.sec*1000||p.finish||t-p.last<105)return
- p.last=t;p.steps++
+ p.interval=p.last?t-p.last:300;p.last=t;p.steps++
  if(p.steps===race.goal)p.finish=Math.round(t-startAt)
  send(p,p.finish?'已完賽，等候隊友':'搖晃衝刺！')
 }
@@ -137,27 +137,81 @@ function draw(t){
  ;[0,1].forEach(k=>sprite(g,W*(.215+.57*k),H*(.85+.05*k),s,k,Math.floor(t/190+k)%2))
  }
  if(mode==='race'){
- const dt=now()-startAt,sec=Math.ceil(-dt/1000),left=Math.ceil(race.sec-dt/1000)
- if(dt>=race.sec*1000||players.every(p=>p.finish||p.off)){finish();requestAnimationFrame(draw);return}
+ const dt=now()-startAt,sec=Math.ceil(-dt/1000),left=Math.max(0,Math.ceil(race.sec-dt/1000))
+ const ended=dt>=race.sec*1000||players.every(p=>p.finish||p.off)
+ const effects=[]
+ if(ended&&!players.some(p=>p.finish&&dt-p.finish<1250)){finish();requestAnimationFrame(draw);return}
  if(tick!==left){
  tick=left
- $('count').textContent=dt<0?sec:Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
- players.forEach(p=>send(p,dt<0?String(sec):p.finish?'已完賽，等候隊友':'搖晃衝刺！'))
+ $('count').textContent=ended?'FINISH':dt<0?sec:Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+ players.forEach(p=>send(p,ended?'比賽結束':dt<0?String(sec):p.finish?'已完賽，等候隊友':'搖晃衝刺！'))
  }
  const top=Math.floor(H*.34),h=Math.floor((H-top)/players.length)
  if(eventIndex===2)forestRun(Math.max(0,dt)/1000,top)
  players.forEach((p,i)=>{
  if(p.bot&&dt>=0&&now()-p.last> (eventIndex===2?365:205)+i*26)step(p)
- let y=top+i*h,s=Math.min(h/19,W/135,10),color=colors[p.team]
- rect(g,0,y,W,h,ink);rect(g,0,y,W,2,color)
- for(let b=0;b<h;b+=6)rect(g,W*.9+(b%12?0:6),y+b,6,6,sun)
+ const y=top+i*h,color=colors[p.team],u=Math.min(h, W*.22,220)
  const progress=race.goal?p.steps/race.goal:Math.min(.99,p.steps/78)
- rect(g,W*.2,y+h*.87,W*.7*progress,3,color)
- g.font='bold '+Math.min(22,h*.3,W*.032)+'px system-ui'
- g.fillStyle=color;g.fillText(teams[p.team]+' '+(p.bot?'CPU':i+1),7,y+h*.44)
- g.fillStyle=sun;g.fillText(p.off?'已斷線':distance(p)+(race.length?' m':' 次'),7,y+h*.75)
- sprite(g,W*(.2+.7*progress),y+h/2+s*8,s,p.k,p.steps%2)
+ const start=W*.21,end=W*.92,span=end-start
+ const road=x=>y+h*.5+u*(.175+.076*Math.sin((x-start)/span*9.42+.4)+.022*Math.sin((x-start)/span*16))
+ const x=start+span*progress,base=road(x),s=Math.min(u/29,W/150)
+ const elapsed=Math.max(0,t-(p.frame||t))/1000
+ p.frame=t
+ const effort=p.last&&!p.finish&&!p.off?Math.min(1,260/(p.interval||300))*Math.max(0,Math.min(1,(640-(now()-p.last))/290)):0
+ p.velocity+=(effort-p.velocity)*(1-Math.exp(-elapsed*12))
+ const v=p.velocity
+ p.scroll+=elapsed*v
+ const lane=color
+ g.save()
+ rect(g,0,y,W,h,ink)
+ g.lineCap='butt'
+ function band(offset,width,fill){
+ g.beginPath()
+ for(let j=0;j<=100;j++){
+ const xx=W*(.155+.85*j/100)
+ g.lineTo(xx,road(xx)+offset*u)
+ }
+ g.lineWidth=u*width;g.strokeStyle=fill;g.stroke()
+ }
+ band(.015,.345,lane)
+ band(.14,.045,ink)
+ band(.201,.056,[sun,blue,red,sun][p.team])
+ g.setLineDash([u*.28,u*.45]);g.lineDashOffset=p.scroll*u*3.6
+ band(.057,.024,ink)
+ g.setLineDash([])
+ const size=u*.34/6
+ for(let j=0;j<6;j++)for(let k=0;k<3;k++){
+ g.fillStyle=(j+k)%2?ink:sun
+ g.fillRect(end+k*size,road(end)-u*.156+j*size,size+.4,size+.4)
+ }
+ g.font='bold '+Math.min(22,h*.29,W*.031)+'px system-ui'
+ g.fillStyle=color;g.fillText(teams[p.team]+' '+(p.bot?'CPU':i+1),W*.015,y+h*.47,W*.13)
+ g.fillStyle=sun;g.fillText(p.off?'已斷線':distance(p)+(race.length?' m':' 次'),W*.015,y+h*.47+Math.min(29,h*.32),W*.13)
+ g.beginPath();g.rect(W*.155,y,W,h);g.clip()
+ if(v>.06){
+ g.lineCap='round'
+ for(let j=0;j<5;j++){
+ const f=(p.scroll*3+j*.37)%1
+ const a=x-s*(4+f*10),b=base-s*(2+j*2.6)
+ g.strokeStyle=[sun,blue,red,lane,sun][j]
+ g.lineWidth=s*(.24+.52*(1-f))*v
+ g.beginPath();g.moveTo(a,b);g.lineTo(a-s*v*(4+10*(j%2)),b+s*v);g.stroke()
+ }
+ for(let j=0;j<7;j++){
+ const f=(p.scroll*2.8+j/7)%1
+ g.fillStyle=[ink,sun,red][j%3];g.beginPath()
+ g.arc(x-s*(3+13*f),base-s*(.3+(j%4+1)*Math.sin(f*Math.PI)),s*(1-f)*v*1.45,0,Math.PI*2);g.fill()
+ }
+ }
+ g.fillStyle=ink;g.beginPath();g.ellipse(x,base,s*8,s*1.2,0,0,Math.PI*2);g.fill()
+ if(p.finish)effects.push([end,road(end),Math.min(u,W*.096),(dt-p.finish)/1250,i,color])
+ const phase=p.scroll*23
+ g.translate(x,base-Math.abs(Math.sin(phase))*s*1.7*v)
+ g.rotate(.095*v)
+ sprite(g,0,0,s,p.k,v>.1?Math.floor(phase/Math.PI)%2:0)
+ g.restore()
  })
+ for(const effect of effects)popper(...effect)
  }
  requestAnimationFrame(draw)
 }
